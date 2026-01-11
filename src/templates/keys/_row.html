@@ -1,0 +1,152 @@
+<!-- Single Key Row -->
+<tr id="key-row-{{ key.id }}" class="hover:bg-gray-50 transition-colors">
+    <!-- API Key with mask/reveal -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        <div x-data="{ revealed: false, fullKey: '' }" class="flex items-center space-x-2">
+            <code class="text-sm font-mono text-gray-900 bg-gray-100 px-2 py-1 rounded">
+                <span x-show="!revealed">{{ key.key_masked }}</span>
+                <span x-show="revealed" x-text="fullKey" x-cloak></span>
+            </code>
+            <button @click="
+                if (!revealed) {
+                    fetch('/keys/{{ key.id }}/reveal')
+                        .then(r => r.text())
+                        .then(k => { fullKey = k; revealed = true; });
+                } else {
+                    revealed = false;
+                }
+            " class="text-gray-400 hover:text-gray-600" title="Toggle visibility">
+                <svg x-show="!revealed" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <svg x-show="revealed" x-cloak class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+            </button>
+            <button @click="
+                const text = revealed ? fullKey : '{{ key.key_masked }}';
+                navigator.clipboard.writeText(revealed ? fullKey : '');
+                $dispatch('show-toast', { message: 'Key copied to clipboard', type: 'success' });
+            " class="text-gray-400 hover:text-gray-600" title="Copy to clipboard">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            </button>
+        </div>
+    </td>
+
+    <!-- Device ID -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+        {{ key.device_id }}
+    </td>
+
+    <!-- User -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        {% if key.username or key.email %}
+        <div class="text-sm">
+            {% if key.username %}
+            <div class="text-gray-900">{{ key.username }}</div>
+            {% endif %}
+            {% if key.email %}
+            <div class="text-gray-500">{{ key.email }}</div>
+            {% endif %}
+        </div>
+        {% else %}
+        <span class="text-gray-400">—</span>
+        {% endif %}
+    </td>
+
+    <!-- Subscription -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        {% if key.subscription %}
+        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+            {% if key.subscription == 'free' %}bg-gray-100 text-gray-800
+            {% elif key.subscription == 'basic' %}bg-blue-100 text-blue-800
+            {% elif key.subscription == 'premium' %}bg-purple-100 text-purple-800
+            {% elif key.subscription == 'enterprise' %}bg-yellow-100 text-yellow-800
+            {% else %}bg-gray-100 text-gray-800{% endif %}">
+            {{ key.subscription }}
+        </span>
+        {% else %}
+        <span class="text-gray-400">—</span>
+        {% endif %}
+    </td>
+
+    <!-- Rate Limit -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        <div class="text-sm">
+            <div class="text-gray-900">{{ key.rate_limit_remaining or 0 }} / {{ key.rate_limit_daily or 0 }}</div>
+            <div class="w-full bg-gray-200 rounded-full h-1.5 mt-1">
+                <div class="h-1.5 rounded-full
+                    {% if key.rate_limit_percentage <= 25 %}bg-green-500
+                    {% elif key.rate_limit_percentage <= 50 %}bg-blue-500
+                    {% elif key.rate_limit_percentage <= 75 %}bg-yellow-500
+                    {% else %}bg-red-500{% endif %}"
+                     style="width: {{ key.rate_limit_percentage }}%"></div>
+            </div>
+        </div>
+    </td>
+
+    <!-- Status -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        {% if key.is_active %}
+        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+            Active
+        </span>
+        {% elif key.is_expired %}
+        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+            Expired
+        </span>
+        {% else %}
+        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+            Deleted
+        </span>
+        {% endif %}
+    </td>
+
+    <!-- Created -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+        {{ key.created_at.strftime('%Y-%m-%d') if key.created_at else '—' }}
+    </td>
+
+    <!-- Actions -->
+    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+        <div class="flex justify-end space-x-2">
+            <!-- Reset Rate Limit -->
+            <button hx-post="/keys/{{ key.id }}/reset-rate-limit"
+                    hx-target="#key-row-{{ key.id }}"
+                    hx-swap="outerHTML"
+                    class="text-blue-600 hover:text-blue-900"
+                    title="Reset rate limit">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+
+            <!-- Edit -->
+            <button hx-get="/keys/{{ key.id }}/edit"
+                    hx-target="#create-modal-content"
+                    hx-swap="innerHTML"
+                    @click="$dispatch('open-create-modal')"
+                    class="text-indigo-600 hover:text-indigo-900"
+                    title="Edit key">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            </button>
+
+            <!-- Delete -->
+            <button hx-delete="/keys/{{ key.id }}"
+                    hx-target="#key-row-{{ key.id }}"
+                    hx-swap="outerHTML swap:1s"
+                    hx-confirm="Are you sure you want to delete this key?"
+                    class="text-red-600 hover:text-red-900"
+                    title="Delete key">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+            </button>
+        </div>
+    </td>
+</tr>
