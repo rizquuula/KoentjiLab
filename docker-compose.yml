@@ -1,0 +1,13 @@
+services:
+  koentji_lab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: koentji_lab_app
+    ports:
+      - "13044:8000"
+    env_file:
+      - .env
+
+volumes:
+  postgres_data:
