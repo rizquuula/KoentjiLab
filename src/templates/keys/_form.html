@@ -64,7 +64,7 @@
                     name="subscription"
                     class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
                 <option value="">None</option>
-                <option value="free" {% if key and key.subscription == 'free' %}selected{% endif %}>Free</option>
+                <option value="free_trial" {% if key and key.subscription == 'free_trial' %}selected{% endif %}>Free Trial</option>
                 <option value="basic" {% if key and key.subscription == 'basic' %}selected{% endif %}>Basic</option>
                 <option value="premium" {% if key and key.subscription == 'premium' %}selected{% endif %}>Premium</option>
                 <option value="enterprise" {% if key and key.subscription == 'enterprise' %}selected{% endif %}>Enterprise</option>
