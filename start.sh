@@ -23,6 +23,9 @@ fi
 echo "✅ Starting server on http://0.0.0.0:8000"
 echo ""
 
+# Set PYTHONPATH to include src directory
+export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}src"
+
 # Check if we're in development or production mode
 if grep -q "DEBUG=True" .env 2>/dev/null; then
     echo "🔧 Running in DEVELOPMENT mode (with auto-reload)"

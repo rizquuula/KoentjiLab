@@ -1,17 +1,21 @@
-"""KoentjiLab - Auth Key Management Dashboard."""
+"""KoentjiLab - Auth Key Management Dashboard.
+
+Main application entry point that configures and runs the FastAPI application.
+"""
+
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from config import get_settings
-from routers import auth, dashboard, keys
-from routers.auth import RedirectException
+from exceptions import RedirectException
+from routers import auth_router, dashboard_router, keys_router
 
 # Initialize settings
 settings = get_settings()
 
-# Create FastAPI app
+# Create FastAPI application
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
@@ -26,30 +30,51 @@ app.mount("/static", StaticFiles(directory="src/static"), name="static")
 templates = Jinja2Templates(directory="src/templates")
 
 # Include routers
-app.include_router(auth.router)
-app.include_router(dashboard.router)
-app.include_router(keys.router)
+app.include_router(auth_router)
+app.include_router(dashboard_router)
+app.include_router(keys_router)
+
+
+# =============================================================================
+# Exception Handlers
+# =============================================================================
 
 
 @app.exception_handler(RedirectException)
-async def redirect_exception_handler(request: Request, exc: RedirectException):
-    """Handle redirect exceptions."""
+async def redirect_exception_handler(
+    request: Request,
+    exc: RedirectException,
+):
+    """Handle redirect exceptions from dependencies."""
     return RedirectResponse(url=exc.url, status_code=exc.status_code)
+
+
+# =============================================================================
+# Root Routes
+# =============================================================================
 
 
 @app.get("/")
 async def root(request: Request):
-    """Redirect to dashboard."""
+    """Redirect root to dashboard."""
     return RedirectResponse(url="/dashboard/")
 
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy", "version": settings.APP_VERSION}
+    """Health check endpoint for monitoring."""
+    return {
+        "status": "healthy",
+        "version": settings.APP_VERSION,
+    }
 
 
-def main():
+# =============================================================================
+# Application Entry Point
+# =============================================================================
+
+
+def main() -> None:
     """Run the application with uvicorn."""
     import uvicorn
 

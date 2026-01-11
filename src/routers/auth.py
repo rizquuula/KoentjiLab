@@ -1,39 +1,56 @@
-"""Authentication router for admin login/logout."""
-from fastapi import APIRouter, Request, Form, status
-from fastapi.responses import RedirectResponse, HTMLResponse
+"""Authentication router for admin login/logout.
+
+This module handles user authentication including session management,
+login/logout functionality, and authentication dependencies.
+"""
+
+from fastapi import APIRouter, Form, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from config import get_settings
-
-
-class RedirectException(Exception):
-    """Exception for redirecting in dependencies."""
-
-    def __init__(self, url: str, status_code: int = status.HTTP_303_SEE_OTHER):
-        self.url = url
-        self.status_code = status_code
-        super().__init__(f"Redirect to {url}")
+from constants import SESSION_SALT
+from exceptions import RedirectException
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 templates = Jinja2Templates(directory="src/templates")
 settings = get_settings()
 
-# Session serializer
-serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
+# Session token serializer
+_serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
+
+
+# =============================================================================
+# Session Management Functions
+# =============================================================================
 
 
 def create_session_token(username: str) -> str:
-    """Create a signed session token."""
-    return serializer.dumps(username, salt="session")
+    """Create a signed session token for the user.
+
+    Args:
+        username: The username to encode in the token.
+
+    Returns:
+        Signed session token string.
+    """
+    return _serializer.dumps(username, salt=SESSION_SALT)
 
 
 def verify_session_token(token: str) -> str | None:
-    """Verify and decode a session token."""
+    """Verify and decode a session token.
+
+    Args:
+        token: The session token to verify.
+
+    Returns:
+        Username if valid, None if invalid or expired.
+    """
     try:
-        username = serializer.loads(
+        username = _serializer.loads(
             token,
-            salt="session",
+            salt=SESSION_SALT,
             max_age=settings.SESSION_MAX_AGE,
         )
         return username
@@ -42,7 +59,14 @@ def verify_session_token(token: str) -> str | None:
 
 
 def get_current_user(request: Request) -> str | None:
-    """Get the current authenticated user from session cookie."""
+    """Get the current authenticated user from session cookie.
+
+    Args:
+        request: The FastAPI request object.
+
+    Returns:
+        Username if authenticated, None otherwise.
+    """
     token = request.cookies.get(settings.SESSION_COOKIE_NAME)
     if not token:
         return None
@@ -50,17 +74,37 @@ def get_current_user(request: Request) -> str | None:
 
 
 def require_auth(request: Request) -> str:
-    """Dependency to require authentication."""
+    """Dependency to require authentication.
+
+    Args:
+        request: The FastAPI request object.
+
+    Returns:
+        Username of authenticated user.
+
+    Raises:
+        RedirectException: If not authenticated.
+    """
     user = get_current_user(request)
     if not user:
-        raise RedirectException(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+        raise RedirectException(
+            url="/auth/login",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return user
+
+
+# =============================================================================
+# Route Handlers
+# =============================================================================
 
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
-    """Display login page."""
-    # If already logged in, redirect to dashboard
+    """Display login page.
+
+    Redirects to dashboard if already authenticated.
+    """
     if get_current_user(request):
         return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -78,13 +122,12 @@ async def login(
     username: str = Form(...),
     password: str = Form(...),
 ):
-    """Process login form."""
-    # Validate credentials
-    if username == settings.ADMIN_USERNAME and password == settings.ADMIN_PASSWORD:
-        # Create session token
-        token = create_session_token(username)
+    """Process login form submission.
 
-        # Create response with redirect
+    Validates credentials and creates session on success.
+    """
+    if username == settings.ADMIN_USERNAME and password == settings.ADMIN_PASSWORD:
+        token = create_session_token(username)
         response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
         response.set_cookie(
             key=settings.SESSION_COOKIE_NAME,
@@ -95,7 +138,6 @@ async def login(
         )
         return response
 
-    # Invalid credentials
     return RedirectResponse(
         url="/auth/login?error=Invalid+credentials",
         status_code=status.HTTP_303_SEE_OTHER,
@@ -104,15 +146,18 @@ async def login(
 
 @router.post("/logout")
 async def logout(request: Request):
-    """Logout and clear session."""
-    response = RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    """Logout and clear session cookie."""
+    response = RedirectResponse(
+        url="/auth/login",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
     response.delete_cookie(settings.SESSION_COOKIE_NAME)
     return response
 
 
 @router.get("/check")
 async def check_auth(request: Request):
-    """Check if user is authenticated (for HTMX)."""
+    """Check if user is authenticated (for HTMX/API use)."""
     user = get_current_user(request)
     if user:
         return {"authenticated": True, "username": user}
